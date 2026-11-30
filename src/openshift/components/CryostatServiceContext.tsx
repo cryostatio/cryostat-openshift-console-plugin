@@ -277,16 +277,23 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
     fanoutActive ? { isList: true, groupVersionKind: PROJECT_GVK } : null,
   );
 
+  const lastProjectNamesRef = React.useRef<string[]>(EMPTY_NAMESPACES);
   const projectNames = useStableArray(
-    React.useMemo(
-      () =>
-        (projects ?? [])
-          .map((p) => p?.metadata?.name)
-          .filter((n): n is string => !!n)
-          .sort(),
-      [projects],
-    ),
+    React.useMemo(() => {
+      const list = projects ?? [];
+      if (projectsErr && list.length === 0) {
+        return lastProjectNamesRef.current;
+      }
+      const names = list
+        .map((p) => p?.metadata?.name)
+        .filter((n): n is string => !!n)
+        .sort();
+      lastProjectNamesRef.current = names;
+      return names;
+    }, [projects, projectsErr]),
   );
+
+  const projectsUsable = projectNames.length > 0 || (projectsLoaded && !projectsErr);
 
   const [debouncedNames, setDebouncedNames] = React.useState<string[] | null>(null);
   React.useEffect(() => {
@@ -294,7 +301,7 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
       setDebouncedNames(null);
       return;
     }
-    if (!projectsLoaded || projectsErr) {
+    if (!projectsUsable) {
       return;
     }
     const apply = () => setDebouncedNames((prev) => (sameArray(prev, projectNames) ? prev : projectNames));
@@ -304,7 +311,7 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
     }
     const timer = setTimeout(apply, PROJECT_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [fanoutActive, projectsLoaded, projectsErr, projectNames, debouncedNames]);
+  }, [fanoutActive, projectsUsable, projectNames, debouncedNames]);
 
   const [checked, setChecked] = React.useState<{ names: string[]; allowed: string[] } | null>(null);
   const [forbiddenNs, setForbiddenNs] = React.useState<string[]>(EMPTY_NAMESPACES);
@@ -358,6 +365,7 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
     const forbidden: string[] = [];
     const failing: string[] = [];
     const items: K8sResourceCommon[] = [];
+    const enumerated: string[] = [];
     let settled = true;
     watchKeys.forEach((ns) => {
       const result = serviceResults[ns];
@@ -375,6 +383,9 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
       if (!result?.loaded && !loadError) {
         settled = false;
       }
+      if (!loadError && result?.loaded && Array.isArray(result.data)) {
+        enumerated.push(ns);
+      }
       items.push(...(lastGood[ns] ?? []));
     });
     items.sort(
@@ -382,8 +393,22 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
         (a.metadata?.namespace ?? '').localeCompare(b.metadata?.namespace ?? '') ||
         (a.metadata?.name ?? '').localeCompare(b.metadata?.name ?? ''),
     );
-    return { items, forbidden, failing, settled };
+    return { items, forbidden, failing, enumerated, settled };
   }, [serviceResults, watchKeys]);
+
+  const enumeratedNamespaces = useStableArray(fanout.enumerated);
+
+  /**
+   * Whether a missing instance in the given namespace is evidence that it no longer exists. Outside
+   * the per-namespace fan-out the list is complete, so always. In the fan-out, only when that
+   * namespace was successfully listed, or is not among the visible Projects at all; a namespace that
+   * was skipped or is failing says nothing about its instances.
+   */
+  const canConfirmAbsence = React.useCallback(
+    (ns: string): boolean =>
+      mode !== 'fanout' || enumeratedNamespaces.indexOf(ns) >= 0 || (!!checked && checked.names.indexOf(ns) < 0),
+    [mode, enumeratedNamespaces, checked],
+  );
 
   React.useEffect(() => {
     if (fanout.forbidden.length === 0) {
@@ -401,7 +426,7 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
     });
   }, [fanout.forbidden]);
 
-  const fanoutSettled = !!checked && projectsLoaded && !projectsErr && fanout.settled;
+  const fanoutSettled = !!checked && projectsUsable && fanout.settled;
   const [fanoutReady, setFanoutReady] = React.useState(false);
   React.useEffect(() => {
     setFanoutReady(fanoutActive && (fanoutReady || fanoutSettled));
@@ -506,7 +531,7 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
     }
     if (instances.length === 0) {
       const { namespace: selectedNs, name: selectedName } = service;
-      if (selectedNs || selectedName) {
+      if ((selectedNs || selectedName) && canConfirmAbsence(selectedNs)) {
         onSelectInstance(NO_INSTANCE);
       }
       setEnableRoute(false);
@@ -519,11 +544,11 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
         found = true;
       }
     }
-    if (!found && (selectedNs || selectedName)) {
+    if (!found && (selectedNs || selectedName) && canConfirmAbsence(selectedNs)) {
       onSelectInstance(NO_INSTANCE);
     }
     setEnableRoute(found);
-  }, [service, instances, onSelectInstance, instancesLoaded]);
+  }, [service, instances, onSelectInstance, instancesLoaded, canConfirmAbsence]);
 
   const noSelection = React.useMemo(
     () => !service || (service.namespace === NO_INSTANCE.namespace && service.name === NO_INSTANCE.name),
