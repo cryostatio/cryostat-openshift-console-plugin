@@ -174,6 +174,22 @@ describe('CryostatPageShell — does not manage WebSocket connection (Flaw 3)', 
     unmount();
     expect(channel.disconnect).not.toHaveBeenCalled();
   });
+  it('acquires the instance list on mount and releases it on unmount', () => {
+    const release = jest.fn();
+    const ctx = makeShellContext();
+    ctx.acquireInstances = jest.fn().mockReturnValue(release);
+
+    const { unmount } = render(
+      <CryostatServiceContext.Provider value={ctx}>
+        <CryostatPageShell />
+      </CryostatServiceContext.Provider>,
+    );
+
+    expect(ctx.acquireInstances).toHaveBeenCalledTimes(1);
+    expect(release).not.toHaveBeenCalled();
+    unmount();
+    expect(release).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('useCryostatServiceContextValue — WebSocket connection lifecycle', () => {
