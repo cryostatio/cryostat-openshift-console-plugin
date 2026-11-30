@@ -319,6 +319,7 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
   React.useEffect(() => {
     if (!debouncedNames) {
       setChecked(null);
+      setForbiddenNs((prev) => (prev.length === 0 ? prev : EMPTY_NAMESPACES));
       return;
     }
     let cancelled = false;
@@ -401,13 +402,12 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
   /**
    * Whether a missing instance in the given namespace is evidence that it no longer exists. Outside
    * the per-namespace fan-out the list is complete, so always. In the fan-out, only when that
-   * namespace was successfully listed, or is not among the visible Projects at all; a namespace that
-   * was skipped or is failing says nothing about its instances.
+   * namespace was successfully listed, or is not among the current visible Projects at all.
    */
   const canConfirmAbsence = React.useCallback(
     (ns: string): boolean =>
-      mode !== 'fanout' || enumeratedNamespaces.indexOf(ns) >= 0 || (!!checked && checked.names.indexOf(ns) < 0),
-    [mode, enumeratedNamespaces, checked],
+      mode !== 'fanout' || enumeratedNamespaces.indexOf(ns) >= 0 || (projectsUsable && projectNames.indexOf(ns) < 0),
+    [mode, enumeratedNamespaces, projectsUsable, projectNames],
   );
 
   React.useEffect(() => {
@@ -453,7 +453,7 @@ export function useCryostatServiceContextValue(): CryostatServiceContextValue {
   if (mode === 'fanout') {
     rawInstances = fanoutActive ? fanout.items : EMPTY_INSTANCES;
     instancesLoaded = fanoutActive && (fanoutReady || fanoutSettled);
-    instancesErr = fanoutActive && projectsErr ? projectsErr : undefined;
+    instancesErr = fanoutActive && projectsErr && !projectsUsable ? projectsErr : undefined;
   } else if (mode === 'pending' || clusterForbiddenNow) {
     rawInstances = EMPTY_INSTANCES;
     instancesLoaded = false;

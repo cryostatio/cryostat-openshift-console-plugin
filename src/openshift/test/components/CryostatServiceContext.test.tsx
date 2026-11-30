@@ -384,21 +384,59 @@ describe('useCryostatServiceContextValue — per-namespace fan-out', () => {
     expect(resourceKeys()).toEqual(['a']);
   });
 
-  it('keeps the last known namespaces and surfaces the error when the Project watch fails', async () => {
+  it('keeps the last known namespaces and does not block the page when the Project watch later fails', async () => {
     const { view } = await startFanout(['a', 'b']);
     setNs('a', [svc('a', 'one')]);
     setNs('b', []);
     view.rerender();
     await settle();
 
-    const err = { code: 500 };
-    projectsResult = [[], true, err];
+    projectsResult = [[], true, { code: 500 }];
     view.rerender();
     await settle(DEBOUNCE_MS * 2);
 
     expect(resourceKeys()).toEqual(['a', 'b']);
-    expect(view.result.current.instancesErr).toBe(err);
+    expect(view.result.current.instancesErr).toBeUndefined();
     expect(view.result.current.instances).toEqual([svc('a', 'one')]);
+    expect(view.result.current.instancesLoaded).toBe(true);
+  });
+
+  it('surfaces the Project watch error when it fails before any Project was seen', async () => {
+    const err = { code: 500 };
+    projectsResult = [[], false, err];
+    access = (namespace) => namespace !== undefined;
+    activeNs = ALL_NS;
+    const view = renderContext();
+    await settle();
+    act(() => {
+      view.result.current.acquireInstances();
+    });
+    await settle(DEBOUNCE_MS * 2);
+
+    expect(view.result.current.instancesErr).toBe(err);
+    expect(view.result.current.instancesLoaded).toBe(false);
+  });
+
+  it('retries a namespace that was rejected with 403 in a new discovery session', async () => {
+    const { view, release } = await startFanout(['a', 'b']);
+    nsResults['a'] = { data: [], loaded: false, loadError: { code: 403 } };
+    setNs('b', []);
+    view.rerender();
+    await settle();
+    expect(resourceKeys()).toEqual(['b']);
+
+    release();
+    await settle(GRACE_MS);
+    expect(resourceKeys()).toEqual([]);
+
+    nsResults['a'] = { data: [], loaded: true };
+    act(() => {
+      view.result.current.acquireInstances();
+    });
+    await settle();
+    await settle();
+
+    expect(resourceKeys()).toEqual(['a', 'b']);
   });
 });
 
@@ -646,6 +684,17 @@ describe('useCryostatServiceContextValue — selection reset', () => {
     await settle();
 
     expect(view.result.current.service).toEqual(NO_INSTANCE);
+  });
+
+  it('keeps the selection in a Project that the debounced discovery has not yet picked up', async () => {
+    select('new', 'cryostat');
+    const { view } = await startFanout(['a']);
+    setNs('a', [svc('a', 'one')]);
+    setProjects('a', 'new');
+    view.rerender();
+    await settle(DEBOUNCE_MS - 100);
+
+    expect(view.result.current.service).toEqual({ namespace: 'new', name: 'cryostat' });
   });
 
   it('clears an absent selection in cluster-wide mode', async () => {
