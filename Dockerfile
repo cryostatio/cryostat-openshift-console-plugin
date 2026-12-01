@@ -20,7 +20,7 @@ WORKDIR /usr/src/app
 ADD backend /usr/src/app
 RUN npm ci && npm run build
 
-FROM registry.access.redhat.com/ubi9/nodejs-22-minimal:9.9-1795236120@sha256:b90855a16ee7e7e94fc9e70d1d83b7be048f2fa5dc273304d1e8dfbc3f2a5e09
+FROM registry.access.redhat.com/ubi9/nodejs-22-minimal:9.9-1796131343@sha256:e47ebaa9642b02a67ef7c5ab996e6fda4313a59b035e5b4b63f7dc1059d2a58f
 ARG APP_DIR
 ENV SRVDIR="${APP_DIR}"
 LABEL io.cryostat.component=console-plugin
