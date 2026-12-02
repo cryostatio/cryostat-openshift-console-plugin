@@ -1,6 +1,6 @@
 ARG APP_DIR=/opt/app-root/src
 
-FROM registry.access.redhat.com/ubi9/nodejs-22:9.9-1796109947@sha256:4178fec864fa6331f2dd05a2417fde2791ee6729a8bf68c4d4a0c7f1bcdbcdda AS frontend_build
+FROM registry.access.redhat.com/ubi9/nodejs-22:9.9-1796170553@sha256:34fd500ecdf97c05416d23f85089e7b3ba55c6468ab3c97f54262a458c675524 AS frontend_build
 USER root
 WORKDIR /usr/src/app
 ADD console-extensions.ts console-plugin-metadata.ts eslint.config.js i18next-parser.config.js package.json yarn.lock .prettierrc.yml tsconfig.json webpack.config.ts /usr/src/app/
@@ -14,7 +14,7 @@ RUN echo "nodeLinker: node-modules" > .yarnrc.yml
 RUN pushd /usr/src/app/src/cryostat-web && yarn install && yarn yarn:frzinstall && yarn schema:sync && popd
 RUN yarn install && yarn build
 
-FROM registry.access.redhat.com/ubi9/nodejs-22:9.9-1796109947@sha256:4178fec864fa6331f2dd05a2417fde2791ee6729a8bf68c4d4a0c7f1bcdbcdda AS backend_build
+FROM registry.access.redhat.com/ubi9/nodejs-22:9.9-1796170553@sha256:34fd500ecdf97c05416d23f85089e7b3ba55c6468ab3c97f54262a458c675524 AS backend_build
 USER root
 WORKDIR /usr/src/app
 ADD backend /usr/src/app
