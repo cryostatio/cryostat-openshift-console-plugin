@@ -84,11 +84,13 @@ jest.mock('@app/Shared/Redux/ReduxStore', () => ({
   },
 }));
 jest.mock('@openshift-console/dynamic-plugin-sdk', () => ({
+  checkAccess: jest.fn().mockResolvedValue({ status: { allowed: true } }),
   consoleFetch: jest.fn(),
   k8sGet: jest.fn().mockResolvedValue({}),
   useActiveNamespace: jest.fn().mockReturnValue(['test-ns']),
   useK8sModel: jest.fn().mockReturnValue([{}]),
   useK8sWatchResource: jest.fn().mockReturnValue([[], false, undefined]),
+  useK8sWatchResources: jest.fn().mockReturnValue({}),
 }));
 jest.mock('@app/Shared/Services/Notifications.service', () => {
   const { createContext } = jest.requireActual<typeof import('react')>('react');
@@ -126,9 +128,11 @@ const makeShellContext = () => {
     instances: [{ metadata: { namespace: 'ns-a', name: 'cryostat-a' } }],
     instancesLoaded: true,
     instancesErr: undefined,
+    skippedNamespaces: [],
     noSelection: false,
     enableRoute: false,
     searchNamespace: 'ns-a',
+    acquireInstances: jest.fn().mockReturnValue(jest.fn()),
     onSelectInstance: jest.fn(),
     openCryostatRoute: jest.fn(),
   };
@@ -169,6 +173,22 @@ describe('CryostatPageShell — does not manage WebSocket connection (Flaw 3)', 
     expect(channel.disconnect).not.toHaveBeenCalled();
     unmount();
     expect(channel.disconnect).not.toHaveBeenCalled();
+  });
+  it('acquires the instance list on mount and releases it on unmount', () => {
+    const release = jest.fn();
+    const ctx = makeShellContext();
+    ctx.acquireInstances = jest.fn().mockReturnValue(release);
+
+    const { unmount } = render(
+      <CryostatServiceContext.Provider value={ctx}>
+        <CryostatPageShell />
+      </CryostatServiceContext.Provider>,
+    );
+
+    expect(ctx.acquireInstances).toHaveBeenCalledTimes(1);
+    expect(release).not.toHaveBeenCalled();
+    unmount();
+    expect(release).toHaveBeenCalledTimes(1);
   });
 });
 
