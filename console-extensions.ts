@@ -40,7 +40,7 @@ const dashboardRoute: EncodedExtension<RoutePage> = {
   type: 'console.page/route',
   properties: {
     exact: true,
-    path: '/cryostat/',
+    path: '/cryostat/dashboard',
     component: { $codeRef: 'DashboardPage' },
   },
 };
@@ -245,15 +245,13 @@ const cryostatSection: EncodedExtension<NavSection> = {
   },
 };
 
-// Dashboard navigation link - startsWith restricts active-highlighting to dashboard-only paths,
-// preventing the trailing-slash href from prefix-matching all other /cryostat/* routes.
 const dashboardNavItem: EncodedExtension<HrefNavItem> = {
   type: 'console.navigation/href',
   properties: {
     id: 'dashboard',
     name: '%plugin__cryostat-plugin~Navigation.Dashboard%',
-    href: '/cryostat/',
-    startsWith: ['/cryostat/', '/cryostat/d-solo'],
+    href: '/cryostat/dashboard',
+    startsWith: ['/cryostat/dashboard', '/cryostat/d-solo'],
     perspective: 'admin',
     section: 'cryostat-section',
   },
