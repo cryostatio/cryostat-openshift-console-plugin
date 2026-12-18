@@ -147,6 +147,9 @@ const NotificationGroup: React.FC = () => {
 
 export const CryostatPageShell: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const ctx = React.useContext(CryostatServiceContext);
+  const acquireInstances = ctx?.acquireInstances;
+
+  React.useEffect(() => acquireInstances?.(), [acquireInstances]);
 
   if (!ctx) {
     return null;
