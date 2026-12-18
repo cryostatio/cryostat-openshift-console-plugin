@@ -1,6 +1,6 @@
 ARG APP_DIR=/opt/app-root/src
 
-FROM registry.access.redhat.com/ubi9/nodejs-22:9.9-1796262207@sha256:b3f1ebd061de5a7fe534dd675dc7a702ae6d14d02698af18365b7298e9e4754a AS frontend_build
+FROM registry.access.redhat.com/ubi10/nodejs-24:10.3 AS frontend_build
 USER root
 WORKDIR /usr/src/app
 ADD console-extensions.ts console-plugin-metadata.ts eslint.config.js i18next-parser.config.js package.json yarn.lock .prettierrc.yml tsconfig.json webpack.config.ts /usr/src/app/
@@ -14,13 +14,13 @@ RUN echo "nodeLinker: node-modules" > .yarnrc.yml
 RUN pushd /usr/src/app/src/cryostat-web && yarn install && yarn yarn:frzinstall && yarn schema:sync && popd
 RUN yarn install && yarn build
 
-FROM registry.access.redhat.com/ubi9/nodejs-22:9.9-1796262207@sha256:b3f1ebd061de5a7fe534dd675dc7a702ae6d14d02698af18365b7298e9e4754a AS backend_build
+FROM registry.access.redhat.com/ubi10/nodejs-24:10.3 AS backend_build
 USER root
 WORKDIR /usr/src/app
 ADD backend /usr/src/app
 RUN npm ci && npm run build
 
-FROM registry.access.redhat.com/ubi9/nodejs-22-minimal:9.9-1796214265@sha256:3f125bfff796e9d288959ad572cdb63744518f5b6b8414d2ed3e5d5c73b6c679
+FROM registry.access.redhat.com/ubi10/nodejs-24-minimal:10.3
 ARG APP_DIR
 ENV SRVDIR="${APP_DIR}"
 LABEL io.cryostat.component=console-plugin
