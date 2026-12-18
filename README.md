@@ -96,7 +96,7 @@ npm run mock-server
 OR
 
 (in a Cryostat repo)
-CRYOSTAT_HTTP_PORT=8181 bash smoketest.bash -tkp
+CRYOSTAT_HTTP_PORT=8181 bash smoketest.bash -kp -t quarkus-cryostat-agent
 ```
 
 Cryostat is accessible at http://localhost:8181, and for simplicity Prism has been configured to use the same port.

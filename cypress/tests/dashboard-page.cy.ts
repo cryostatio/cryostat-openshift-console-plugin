@@ -32,10 +32,10 @@ describe('Dashboard page tests', () => {
     cy.logout();
   });
 
-  it('should have the url /cryostat/', () => {
+  it('should have the url /cryostat/dashboard', () => {
     cy.contains('[class="pf-v5-c-nav__link"]', 'Cryostat').click();
     cy.get('[data-test="nav"]').contains('Dashboard').click();
-    cy.url().should('include', '/cryostat/');
+    cy.url().should('include', '/cryostat/dashboard');
   });
 
   it('should refresh the metrics charts after 10 seconds', () => {
